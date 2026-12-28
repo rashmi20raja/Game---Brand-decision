@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>body{margin:0}</style>
+<title>Media Desk simulation</title>
+<meta name="claude:search" content="A classroom decision simulation game for media students. Teams choose a PR crisis, newsroom or ad campaign scenario, make five decisions, watch three scores change, and copy a debrief report.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* layout: one column; meters stick to top, dispatch card, choices */
+:root{--bg:#eef1f6;--card:#fff;--fg:#16203a;--mute:#56617a;--line:#cdd4e2;--acc:#2643c9;--on:#fff;--good:#16704a;--bad:#b3261e}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1424;--card:#192036;--fg:#e8ecf7;--mute:#a7b0c8;--line:#313a57;--acc:#8fa2ff;--on:#0f1424;--good:#62d39f;--bad:#ff8f86;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1424;--card:#192036;--fg:#e8ecf7;--mute:#a7b0c8;--line:#313a57;--acc:#8fa2ff;--on:#0f1424;--good:#62d39f;--bad:#ff8f86;color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font:16px/1.55 system-ui,sans-serif}
+main{max-width:680px;margin:auto;padding-block:24px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1,h2{line-height:1.2;margin:0 0 8px;text-wrap:balance}h1{font-size:2rem}h2{font-size:1.3rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:18px;margin:12px 0}
+button,input{font:inherit;color:inherit}
+input{width:100%;box-sizing:border-box;padding:10px;background:var(--card);border:1px solid var(--line);border-radius:6px}
+button{display:block;width:100%;text-align:left;padding:14px;margin:8px 0;background:var(--card);border:1px solid var(--line);border-radius:6px;cursor:pointer}
+button:hover:not(:disabled){border-color:var(--acc)}button:focus-visible{outline:3px solid var(--acc)}
+button.go{background:var(--acc);color:var(--on);border-color:var(--acc);text-align:center;font-weight:600}
+button:disabled{cursor:default;opacity:.55}button.picked{opacity:1;border:2px solid var(--acc)}
+.meters{position:sticky;top:env(safe-area-inset-top,0px);background:var(--bg);display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding:8px 0;font-size:.85rem;font-variant-numeric:tabular-nums}
+.bar{height:8px;background:var(--line);border-radius:4px;overflow:hidden}.bar i{display:block;height:100%;background:var(--acc);transition:width .5s}
+.mute{color:var(--mute)}.up{color:var(--good)}.down{color:var(--bad)}
+pre{white-space:pre-wrap;font:inherit;font-size:.9rem}
+</style>
+<main id="app"></main>
+<script>
+const S=[
+{name:"Crisis Room",tag:"Public relations",brief:"You run communications for FreshSip, a fictional juice brand. A video claiming there is mould in your bottles is spreading.",m:["Public trust","Media relations","Budget"],r:[
+["9:00 am. The video has 2 lakh views. The factory has not finished checking.",
+["Post a holding statement: we have seen it, we are testing, update by 2 pm",[10,8,0],"You filled the silence without claiming what you did not know."],
+["Stay quiet until the lab report arrives",[-12,-8,0],"Others told your story while you waited."],
+["Call the video fake",[-18,-10,0],"A denial without evidence is very costly if it turns out wrong."]],
+["A reporter wants a comment within 30 minutes.",
+["Give a named spokesperson with confirmed facts only",[6,12,-2],"Reporters got something accurate and attributable."],
+["Say 'no comment'",[-8,-12,0],"Readers often hear this as guilt."],
+["Offer the outlet a large ad booking if they drop it",[-20,-25,-15],"The offer became the bigger story."]],
+["The lab finds one batch had a faulty seal.",
+["Recall the batch and publish the finding",[18,8,-22],"Expensive today, but trust recovered."],
+["Quietly pull the stock from shops",[-10,-6,-10],"Retail staff talked, and it looked like a cover-up."],
+["Blame the transport contractor",[-12,-4,0],"Customers bought from you, not the contractor."]],
+["An influencer with 8 lakh followers is mocking the brand.",
+["Invite them to tour the plant, unpaid, free to report anything",[10,4,-6],"Openness gave them something real to show."],
+["Send a legal notice",[-14,-8,-8],"The notice drew far more attention than the joke."],
+["Pay other influencers to praise you without disclosure",[-16,-8,-14],"Undisclosed promotion was exposed and broke advertising rules."]],
+["One month later. How do you close the crisis?",
+["Publish what failed and the new seal checks",[14,8,-6],"You ended with proof of change."],
+["Launch a big discount campaign",[2,0,-18],"Sales moved, but the question stayed open."],
+["Move on and say nothing",[-6,-4,0],"The next search still shows only the mould video."]]]},
+{name:"News Desk",tag:"Journalism and ethics",brief:"You edit a city news site. A tip says a bridge repaired last year is cracking.",m:["Credibility","Audience reach","Team capacity"],r:[
+["An anonymous account sends you photos of cracks.",
+["Verify the location and date, and send a reporter",[12,0,-10],"Verification takes time and protects everything that follows."],
+["Publish now with 'unconfirmed' in the headline",[-14,14,0],"The label did not stop people treating it as fact."],
+["Ignore anonymous tips",[0,-8,4],"A rival picked up the lead."]],
+["A rival publishes first: 'Bridge about to collapse'.",
+["Publish what you have verified, and say what is still unknown",[10,8,-4],"Readers got a reliable version."],
+["Match their headline",[-16,16,0],"Traffic rose and so did panic."],
+["Wait until the full investigation is done",[2,-14,0],"Accurate, but readers had already gone elsewhere."]],
+["The contractor, a major advertiser, asks you to hold the story.",
+["Report it and include their response",[14,6,-4],"Editorial and advertising stayed separate."],
+["Hold it for a week",[-16,-8,4],"The delay leaked."],
+["Run it without asking them anything",[-8,6,0],"Denying a right of reply weakened the report."]],
+["A reporter has a photo of an injured worker, face visible.",
+["Use a photo of the structure instead",[10,0,0],"The story held up without exposing anyone."],
+["Run the photo for impact",[-14,10,0],"The family complained publicly."],
+["Run it blurred, after asking the family",[6,6,-8],"Consent and care made it defensible."]],
+["You discover one figure in your story was wrong.",
+["Correct it visibly and explain the change",[12,0,-2],"Owning errors builds trust."],
+["Edit it silently",[-14,0,0],"A reader had a screenshot."],
+["Leave it; it is a small figure",[-16,-2,0],"Officials used the error to dismiss the whole story."]]]},
+{name:"Campaign Lab",tag:"Advertising and marketing",brief:"You manage the launch of a student budgeting app with a limited budget.",m:["Brand trust","Reach","Budget"],r:[
+["First decision: who is the campaign for?",
+["Research 30 students before writing anything",[8,8,-8],"Your message now rests on real habits."],
+["Target everyone aged 16 to 60",[0,4,-20],"Money spread thin and the message blurred."],
+["Copy the leading competitor's audience and tone",[-8,4,-6],"You looked like an imitation."]],
+["Choose the main channel.",
+["Short videos made by student creators, clearly labelled as paid",[8,14,-14],"Relevant voices and honest disclosure."],
+["A television spot",[6,8,-30],"Wide but costly, and students barely saw it."],
+["Campus posters and peer demos",[10,4,-6],"Cheap and trusted, with smaller reach."]],
+["Pick the headline claim.",
+["'See where your money went this month'",[10,8,0],"Specific and true."],
+["'Become rich with one tap'",[-22,12,0],"Clicks came first, complaints followed."],
+["'A comprehensive financial solution'",[0,-8,0],"Nobody remembered it."]],
+["The app can collect users' contact lists.",
+["Ask only for what the app needs",[14,0,0],"Restraint became a selling point."],
+["Collect contacts by default to boost referrals",[-24,14,0],"Users noticed and posted about it."],
+["Offer referrals as a clear opt-in",[8,6,-4],"Choice kept both growth and trust."]],
+["Week four: many downloads, few repeat users.",
+["Interview users who left and fix onboarding",[10,8,-8],"You solved the cause."],
+["Buy more ads",[0,10,-22],"More people arrived and left."],
+["Post fake five-star reviews",[-28,4,-6],"The reviews were spotted and removed."]]]}];
+const app=document.getElementById('app');let g;
+const el=h=>{app.innerHTML=h;scrollTo(0,0)};
+const esc=s=>s.replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+function home(){el(`<h1>Media Desk</h1><p class="mute">A decision simulation for teams of 3 to 5. Discuss each choice, then commit. You cannot undo.</p>
+<label for="team">Team name</label><input id="team" value="${g?esc(g.team):''}" placeholder="e.g. Team Newsprint">
+<h2 style="margin-top:20px">Choose a scenario</h2>${S.map((s,i)=>`<button data-i="${i}"><b>${s.name}</b> · ${s.tag}<br><span class="mute">${s.brief}</span></button>`).join('')}`);
+app.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{g={s:S[b.dataset.i],team:document.getElementById('team').value.trim()||'Team',n:0,v:[50,50,50],log:[]};round()})}
+const meters=()=>`<div class="meters">${g.s.m.map((n,i)=>`<div>${n} <b>${g.v[i]}</b><div class="bar"><i style="width:${g.v[i]}%"></i></div></div>`).join('')}</div>`;
+function round(){const [q,...o]=g.s.r[g.n];const opts=[...o].sort(()=>Math.random()-.5);
+el(`${meters()}<p class="mute">${g.s.name} · Decision ${g.n+1} of ${g.s.r.length}</p><div class="card"><h2>${q}</h2></div>
+<label for="why">Why this choice? (one line, goes into your report)</label><input id="why">
+<div id="opts">${opts.map((x,i)=>`<button data-i="${i}">${x[0]}</button>`).join('')}</div><div id="out" aria-live="polite"></div>`);
+app.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{const [t,d,f]=opts[b.dataset.i],why=document.getElementById('why').value.trim();
+g.v=g.v.map((v,i)=>Math.max(0,Math.min(100,v+d[i])));g.log.push({q,t,why});
+app.querySelectorAll('[data-i]').forEach(x=>x.disabled=true);b.classList.add('picked');
+app.querySelector('.meters').outerHTML=meters();
+const out=document.getElementById('out');
+out.innerHTML=`<div class="card"><p>${f}</p><p>${d.map((x,i)=>x?`<span class="${x>0?'up':'down'}">${g.s.m[i]} ${x>0?'+':''}${x}</span>`:'').filter(Boolean).join(' · ')}</p></div><button class="go">${g.n+1<g.s.r.length?'Next decision':'See debrief'}</button>`;
+out.querySelector('.go').onclick=()=>{++g.n<g.s.r.length?round():end()};out.scrollIntoView({behavior:'smooth',block:'nearest'})})}
+function end(){const score=Math.round((g.v[0]*2+g.v[1]+g.v[2])/4);
+const verdict=score>=70?'Strong judgement':score>=50?'Mixed result':'Serious damage';
+const rep=`${g.team}: ${g.s.name}\nScore ${score}/100 (${verdict})\n${g.s.m.map((n,i)=>n+' '+g.v[i]).join(', ')}\n\n${g.log.map((l,i)=>`${i+1}. ${l.q}\nChose: ${l.t}\nReason: ${l.why||'not given'}`).join('\n\n')}`;
+el(`${meters()}<h1>${verdict}: ${score}/100</h1><p class="mute">The first score counts double.</p>
+<div class="card"><h2>Discuss as a class</h2><ol><li>Which decision changed your scores most, and why?</li><li>Where did ethics and short-term gain pull apart?</li><li>What information did you wish you had?</li></ol></div>
+<div class="card"><pre id="rep">${esc(rep)}</pre></div><button class="go" id="copy">Copy report</button><button id="again">Play another scenario</button>`);
+document.getElementById('copy').onclick=e=>{const fail=()=>{getSelection().selectAllChildren(document.getElementById('rep'));e.target.textContent='Report selected, copy it now'};
+try{navigator.clipboard.writeText(rep).then(()=>e.target.textContent='Copied',fail)}catch(x){fail()}};
+document.getElementById('again').onclick=home}
+home();
+</script>
